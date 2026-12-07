@@ -1,0 +1,126 @@
+{
+  "tenantId": "tnt_pinkscleaning",
+  "slug": "pinkscleaning",
+  "status": "active",
+  "folioPrefix": "PC",
+  "customerLanguages": ["en-US", "es-MX"],
+  "operatorLanguage": "es-MX",
+  "allowedOrigins": ["https://www.pinkscleaning.com", "https://pinkscleaning.com"],
+  "businessHours": {
+    "timezone": "America/Chicago",
+    "weekly": {
+      "mon": [{ "start": "09:00", "end": "18:00" }],
+      "tue": [{ "start": "09:00", "end": "18:00" }],
+      "wed": [{ "start": "09:00", "end": "18:00" }],
+      "thu": [{ "start": "09:00", "end": "18:00" }],
+      "fri": [{ "start": "09:00", "end": "18:00" }],
+      "sat": [],
+      "sun": []
+    },
+    "holidays": ["2026-11-26", "2026-12-25", "2027-01-01"]
+  },
+  "coverage": {
+    "type": "zip_list",
+    "preResolveDeterministic": true,
+    "onCityZipMismatch": "needs_manual_review",
+    "areas": [
+      { "name": "Round Lake", "zips": ["60073"] },
+      { "name": "Round Lake Beach", "zips": ["60073"] },
+      { "name": "Hainesville", "zips": ["60030", "60073"] },
+      { "name": "Grayslake", "zips": ["60030"] },
+      { "name": "Gurnee", "zips": ["60031"] },
+      { "name": "Lake Villa", "zips": ["60046"] },
+      { "name": "Lindenhurst", "zips": ["60046"] },
+      { "name": "Fox Lake", "zips": ["60020"] },
+      { "name": "Ingleside", "zips": ["60041"] },
+      { "name": "Mundelein", "zips": ["60060"] }
+    ]
+  },
+  "workflow": {
+    "initialState": "nueva",
+    "states": ["nueva", "faltan_datos", "cotizada", "aceptada", "confirmada", "completada", "cerrada"],
+    "transitions": {
+      "nueva": ["faltan_datos", "cotizada", "cerrada"],
+      "faltan_datos": ["nueva", "cotizada", "cerrada"],
+      "cotizada": ["aceptada", "cerrada"],
+      "aceptada": ["confirmada", "cerrada"],
+      "confirmada": ["completada", "cerrada"],
+      "completada": [],
+      "cerrada": []
+    }
+  },
+  "requestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "required": ["name", "phone", "service", "city", "zip"],
+    "additionalProperties": false,
+    "properties": {
+      "name": { "type": "string", "minLength": 1, "maxLength": 70 },
+      "phone": { "type": "string", "minLength": 10, "maxLength": 25 },
+      "email": { "type": "string", "maxLength": 100 },
+      "service": { "enum": ["House cleaning", "Deep cleaning", "Move in/out cleaning", "Office cleaning"] },
+      "property": { "enum": ["House", "Apartment", "Condo", "Townhome", "Office"] },
+      "city": { "type": "string", "minLength": 2, "maxLength": 60 },
+      "zip": { "type": "string", "pattern": "^[0-9]{5}$" },
+      "bedrooms": { "type": "string", "maxLength": 20 },
+      "bathrooms": { "type": "string", "maxLength": 20 },
+      "squareFeet": { "type": ["integer", "string", "null"] },
+      "frequency": { "type": "string", "maxLength": 40 },
+      "condition": { "type": "string", "maxLength": 60 },
+      "preferredDate": { "type": "string", "maxLength": 20 },
+      "preferredTime": { "type": "string", "maxLength": 40 },
+      "extras": { "type": "array", "items": { "type": "string", "maxLength": 50 } },
+      "pets": { "type": "string", "maxLength": 50 },
+      "notes": { "type": "string", "maxLength": 500 }
+    }
+  },
+  "constraints": [
+    { "field": "preferredDate", "rule": "not_in_past", "optional": true }
+  ],
+  "externalTools": [],
+  "ai": {
+    "enabled": false,
+    "primaryDeployment": "gpt-5.4-mini",
+    "guardClassifierDeployment": "gpt-5.4-mini",
+    "maxTokensPerTurn": 450,
+    "maxTurnsPerSession": 25,
+    "budgets": {
+      "maxSessionTokens": 120000,
+      "maxDailySessionsPerIp": 5,
+      "maxDailyMessagesPerIp": 60,
+      "dailyTenantUsdCap": 3.0,
+      "dailyTenantTokens": 6000000,
+      "alertThresholdPercent": 70
+    },
+    "enabledTools": ["get_catalog", "search_kb", "prepare_service_request_draft", "request_human_handoff"],
+    "guardrails": {
+      "forbidBindingPriceQuotes": true,
+      "forbidAutoConfirmBooking": true,
+      "piiDetectors": ["credit_card_luhn", "us_ssn", "access_code_keywords"],
+      "tokenizeContactPiiBeforeLlm": false
+    }
+  },
+  "privacyProfile": {
+    "jurisdiction": "US-IL",
+    "privacyPolicyUrl": "https://www.pinkscleaning.com/privacypolicy/",
+    "aiDisclosure": {
+      "en-US": "You are chatting with Pink's Cleaning's AI assistant. We do not provide final prices or confirm appointments here. Privacy Policy: https://www.pinkscleaning.com/privacypolicy/",
+      "es-MX": "Estás chateando con el asistente de IA de Pink's Cleaning. Aquí no se confirman citas ni precios finales. Política de privacidad: https://www.pinkscleaning.com/privacypolicy/"
+    },
+    "conversationRetentionDays": 90,
+    "leadRetentionDays": 365,
+    "deletionRequestEmail": "pinks.cleaning@outlook.com"
+  },
+  "notifications": {
+    "mode": "log_only",
+    "operatorEmails": [],
+    "maxDailyOperatorEmails": 20,
+    "overflowStrategy": "grouped_digest",
+    "replyTemplateSet": "pinkscleaning_sms_v1"
+  },
+  "fallbackContact": {
+    "phoneE164": "+13123072948",
+    "email": "pinks.cleaning@outlook.com",
+    "formUrl": "https://www.pinkscleaning.com/book-appointment"
+  }
+}

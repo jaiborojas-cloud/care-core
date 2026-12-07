@@ -1,0 +1,131 @@
+{
+  "tenantId": "tnt_bistro_demo",
+  "slug": "bistro-demo",
+  "status": "active",
+  "folioPrefix": "RES",
+  "customerLanguages": ["es-MX", "en-US"],
+  "operatorLanguage": "es-MX",
+  "allowedOrigins": ["https://www.bistrodemo.mx"],
+  "businessHours": {
+    "timezone": "America/Mexico_City",
+    "weekly": {
+      "mon": [],
+      "tue": [{ "start": "13:00", "end": "22:00" }],
+      "wed": [{ "start": "13:00", "end": "22:00" }],
+      "thu": [{ "start": "13:00", "end": "22:00" }],
+      "fri": [{ "start": "13:00", "end": "23:30" }],
+      "sat": [{ "start": "13:00", "end": "23:30" }],
+      "sun": [{ "start": "13:00", "end": "19:00" }]
+    },
+    "holidays": ["2026-12-25", "2027-01-01"]
+  },
+  "coverage": { "type": "none" },
+  "workflow": {
+    "initialState": "solicitada",
+    "states": ["solicitada", "confirmada", "sentada", "completada", "no_show", "cancelada"],
+    "transitions": {
+      "solicitada": ["confirmada", "cancelada"],
+      "confirmada": ["sentada", "no_show", "cancelada"],
+      "sentada": ["completada"],
+      "completada": [],
+      "no_show": [],
+      "cancelada": []
+    }
+  },
+  "requestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "required": ["guestName", "phone", "partySize", "date", "time"],
+    "additionalProperties": false,
+    "properties": {
+      "guestName": { "type": "string", "minLength": 1, "maxLength": 70 },
+      "phone": { "type": "string", "minLength": 10, "maxLength": 20 },
+      "partySize": { "type": "integer", "minimum": 1, "maximum": 12 },
+      "date": { "type": "string", "format": "date" },
+      "time": { "type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]$" },
+      "seatingPreference": { "enum": ["Interior", "Terraza", "Sin preferencia"] },
+      "allergiesOrNotes": { "type": "string", "maxLength": 300 }
+    }
+  },
+  "constraints": [
+    { "field": "date", "rule": "not_in_past" },
+    { "fields": ["date", "time"], "rule": "within_business_hours" },
+    { "fields": ["date", "time"], "rule": "min_lead_time", "hours": 2 }
+  ],
+  "externalTools": [
+    {
+      "name": "check_table_availability",
+      "tier": 0,
+      "description": "Consulta disponibilidad real de mesas en el sistema del restaurante",
+      "endpoint": "https://api.bistrodemo.mx/webhooks/availability",
+      "allowedDomains": ["api.bistrodemo.mx"],
+      "blockPrivateIps": true,
+      "auth": "hmac_sha256",
+      "replayProtection": {
+        "includeTimestamp": true,
+        "includeNonce": true,
+        "maxSkewSeconds": 300
+      },
+      "timeoutMs": 2000,
+      "inputSchema": {
+        "type": "object",
+        "required": ["date", "time", "partySize"],
+        "properties": {
+          "date": { "type": "string", "format": "date" },
+          "time": { "type": "string" },
+          "partySize": { "type": "integer" }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": ["available"],
+        "properties": {
+          "available": { "type": "boolean" },
+          "alternativeSlots": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  ],
+  "ai": {
+    "enabled": true,
+    "primaryDeployment": "gpt-5.4-mini",
+    "guardClassifierDeployment": "gpt-5.4-mini",
+    "maxTokensPerTurn": 350,
+    "maxTurnsPerSession": 15,
+    "budgets": {
+      "maxSessionTokens": 80000,
+      "maxDailySessionsPerIp": 5,
+      "maxDailyMessagesPerIp": 50,
+      "dailyTenantUsdCap": 2.5,
+      "dailyTenantTokens": 4000000,
+      "alertThresholdPercent": 70
+    },
+    "enabledTools": ["get_catalog", "search_kb", "check_table_availability", "prepare_service_request_draft", "request_human_handoff"],
+    "guardrails": {
+      "forbidBindingPriceQuotes": false,
+      "forbidAutoConfirmBooking": true,
+      "piiDetectors": ["credit_card_luhn"],
+      "tokenizeContactPiiBeforeLlm": true
+    }
+  },
+  "privacyProfile": {
+    "jurisdiction": "MX",
+    "privacyPolicyUrl": "https://www.bistrodemo.mx/aviso-privacidad",
+    "aiDisclosure": {
+      "es-MX": "Te atiende el asistente de IA de Bistro Demo. Tu solicitud de mesa será confirmada por nuestro equipo. Aviso de privacidad (LFPDPPP): https://www.bistrodemo.mx/aviso-privacidad"
+    },
+    "conversationRetentionDays": 60,
+    "leadRetentionDays": 180,
+    "deletionRequestEmail": "privacidad@bistrodemo.mx"
+  },
+  "notifications": {
+    "mode": "log_only",
+    "operatorEmails": [],
+    "maxDailyOperatorEmails": 20,
+    "overflowStrategy": "grouped_digest"
+  },
+  "fallbackContact": {
+    "phoneE164": "+525512345678",
+    "formUrl": "https://www.bistrodemo.mx/reservar"
+  }
+}

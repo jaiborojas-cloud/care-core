@@ -1,0 +1,143 @@
+{
+  "tenantId": "tnt_dulce_taller",
+  "slug": "dulce-taller",
+  "status": "active",
+  "folioPrefix": "PED",
+  "customerLanguages": ["es-MX"],
+  "operatorLanguage": "es-MX",
+  "allowedOrigins": ["https://www.dulcetaller.mx"],
+  "businessHours": {
+    "timezone": "America/Mexico_City",
+    "weekly": {
+      "mon": [{ "start": "09:00", "end": "19:00" }],
+      "tue": [{ "start": "09:00", "end": "19:00" }],
+      "wed": [{ "start": "09:00", "end": "19:00" }],
+      "thu": [{ "start": "09:00", "end": "19:00" }],
+      "fri": [{ "start": "09:00", "end": "19:00" }],
+      "sat": [{ "start": "09:00", "end": "15:00" }],
+      "sun": []
+    },
+    "holidays": ["2026-12-25", "2027-01-01"]
+  },
+  "coverage": {
+    "type": "radius",
+    "originLat": 19.4326,
+    "originLng": -99.1332,
+    "maxKm": 12,
+    "pickupAllowed": true,
+    "geocoderTool": "check_delivery_radius"
+  },
+  "workflow": {
+    "initialState": "borrador",
+    "states": ["borrador", "cotizado", "pendiente_anticipo", "en_produccion", "listo_entrega", "entregado", "cancelado"],
+    "transitions": {
+      "borrador": ["cotizado", "cancelado"],
+      "cotizado": ["pendiente_anticipo", "cancelado"],
+      "pendiente_anticipo": ["en_produccion", "cancelado"],
+      "en_produccion": ["listo_entrega", "cancelado"],
+      "listo_entrega": ["entregado"],
+      "entregado": [],
+      "cancelado": []
+    }
+  },
+  "requestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "required": ["customerName", "phone", "cakeType", "servings", "deliveryDate", "fulfillment"],
+    "additionalProperties": false,
+    "properties": {
+      "customerName": { "type": "string", "minLength": 1, "maxLength": 70 },
+      "phone": { "type": "string", "minLength": 10, "maxLength": 20 },
+      "cakeType": { "enum": ["Pastel personalizado", "Cupcakes", "Mesa de postres"] },
+      "flavor": { "type": "string", "maxLength": 80 },
+      "servings": { "type": "integer", "minimum": 6, "maximum": 300 },
+      "deliveryDate": { "type": "string", "format": "date" },
+      "fulfillment": { "enum": ["Recoger en tienda", "Envío a domicilio"] },
+      "deliveryNeighborhoodOrZip": { "type": "string", "minLength": 3, "maxLength": 80 },
+      "inscriptionText": { "type": "string", "maxLength": 120 }
+    },
+    "if": {
+      "properties": { "fulfillment": { "const": "Envío a domicilio" } },
+      "required": ["fulfillment"]
+    },
+    "then": {
+      "required": ["deliveryNeighborhoodOrZip"]
+    }
+  },
+  "constraints": [
+    { "field": "deliveryDate", "rule": "not_in_past" },
+    { "field": "deliveryDate", "rule": "min_lead_time", "hours": 48 }
+  ],
+  "externalTools": [
+    {
+      "name": "check_delivery_radius",
+      "tier": 0,
+      "description": "Valida distancia de entrega mediante geocodificación externa sin añadir dependencias al Core",
+      "endpoint": "https://api.dulcetaller.mx/webhooks/delivery-radius",
+      "allowedDomains": ["api.dulcetaller.mx"],
+      "blockPrivateIps": true,
+      "auth": "hmac_sha256",
+      "replayProtection": {
+        "includeTimestamp": true,
+        "includeNonce": true,
+        "maxSkewSeconds": 300
+      },
+      "timeoutMs": 2000,
+      "inputSchema": {
+        "type": "object",
+        "required": ["deliveryNeighborhoodOrZip"],
+        "properties": { "deliveryNeighborhoodOrZip": { "type": "string" } }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": ["withinRadius"],
+        "properties": {
+          "withinRadius": { "type": "boolean" },
+          "distanceKm": { "type": "number" }
+        }
+      }
+    }
+  ],
+  "ai": {
+    "enabled": true,
+    "primaryDeployment": "gpt-5.4-mini",
+    "guardClassifierDeployment": "gpt-5.4-mini",
+    "maxTokensPerTurn": 400,
+    "maxTurnsPerSession": 20,
+    "budgets": {
+      "maxSessionTokens": 100000,
+      "maxDailySessionsPerIp": 5,
+      "maxDailyMessagesPerIp": 60,
+      "dailyTenantUsdCap": 3.0,
+      "dailyTenantTokens": 5000000,
+      "alertThresholdPercent": 70
+    },
+    "enabledTools": ["get_catalog", "search_kb", "check_delivery_radius", "prepare_service_request_draft", "request_human_handoff"],
+    "guardrails": {
+      "forbidBindingPriceQuotes": true,
+      "forbidAutoConfirmBooking": true,
+      "piiDetectors": ["credit_card_luhn"],
+      "tokenizeContactPiiBeforeLlm": true
+    }
+  },
+  "privacyProfile": {
+    "jurisdiction": "MX",
+    "privacyPolicyUrl": "https://www.dulcetaller.mx/privacidad",
+    "aiDisclosure": {
+      "es-MX": "Estás chateando con el asistente de IA de Dulce Taller. Los pedidos y anticipos se confirman con nuestro equipo. Aviso de privacidad (LFPDPPP): https://www.dulcetaller.mx/privacidad"
+    },
+    "conversationRetentionDays": 90,
+    "leadRetentionDays": 365,
+    "deletionRequestEmail": "hola@dulcetaller.mx"
+  },
+  "notifications": {
+    "mode": "log_only",
+    "operatorEmails": [],
+    "maxDailyOperatorEmails": 20,
+    "overflowStrategy": "grouped_digest"
+  },
+  "fallbackContact": {
+    "phoneE164": "+525598765432",
+    "formUrl": "https://www.dulcetaller.mx/pedidos"
+  }
+}
