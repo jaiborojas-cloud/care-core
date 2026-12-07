@@ -1,0 +1,9 @@
+# Copy to terraform.tfvars (ignored by git) and fill in your values before Phase 0.5 apply.
+subscription_id     = "00000000-0000-0000-0000-000000000000"
+location            = "centralus"
+environment         = "poc"
+project_name        = "carecore"
+cosmos_account_name = "cosmos-carecore-poc-change-me"
+monthly_budget_usd  = 5
+budget_alert_emails = []
+budget_start_date   = "2026-12-01T00:00:00Z"
