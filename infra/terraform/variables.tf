@@ -26,10 +26,16 @@ variable "cosmos_account_name" {
   type        = string
 }
 
-variable "container_image" {
-  description = "Initial container image for Azure Container Apps (replaced in Phase 0.5 CI/CD)"
+variable "resource_group_name" {
+  description = "Existing Azure Resource Group name created for the PoC"
   type        = string
-  default     = "mcr.microsoft.com/k8se/quickstart:latest"
+  default     = "rg-carecore-poc"
+}
+
+variable "container_image" {
+  description = "Container image for Azure Container Apps (published free to GHCR)"
+  type        = string
+  default     = "ghcr.io/jaiborojas-cloud/care-core:latest"
 }
 
 variable "monthly_budget_usd" {

@@ -8,18 +8,16 @@ locals {
   }
 }
 
-resource "azurerm_resource_group" "main" {
-  name     = "rg-${local.prefix}"
-  location = var.location
-  tags     = local.tags
+data "azurerm_resource_group" "main" {
+  name = var.resource_group_name
 }
 
 # --- Observability (hard daily cap to keep cost near $0) ---
 
 resource "azurerm_log_analytics_workspace" "main" {
   name                = "log-${local.prefix}"
-  location            = azurerm_resource_group.main.location
-  resource_group_name = azurerm_resource_group.main.name
+  location            = data.azurerm_resource_group.main.location
+  resource_group_name = data.azurerm_resource_group.main.name
   sku                 = "PerGB2018"
   retention_in_days   = 30
   daily_quota_gb      = 0.1
@@ -28,8 +26,8 @@ resource "azurerm_log_analytics_workspace" "main" {
 
 resource "azurerm_application_insights" "main" {
   name                = "appi-${local.prefix}"
-  location            = azurerm_resource_group.main.location
-  resource_group_name = azurerm_resource_group.main.name
+  location            = data.azurerm_resource_group.main.location
+  resource_group_name = data.azurerm_resource_group.main.name
   workspace_id        = azurerm_log_analytics_workspace.main.id
   application_type    = "Node.JS"
   daily_data_cap_in_gb = 0.1
@@ -40,12 +38,12 @@ resource "azurerm_application_insights" "main" {
 # 1,000 RU/s + 25 GB free permanently per subscription; hard-capped at 1,000 RU/s.
 
 resource "azurerm_cosmosdb_account" "main" {
-  name                 = var.cosmos_account_name
-  location             = azurerm_resource_group.main.location
-  resource_group_name  = azurerm_resource_group.main.name
-  offer_type           = "Standard"
-  kind                 = "GlobalDocumentDB"
-  free_tier_enabled    = true
+  name                          = var.cosmos_account_name
+  location                      = data.azurerm_resource_group.main.location
+  resource_group_name           = data.azurerm_resource_group.main.name
+  offer_type                    = "Standard"
+  kind                          = "GlobalDocumentDB"
+  free_tier_enabled             = true
   local_authentication_disabled = false
 
   consistency_policy {
@@ -53,7 +51,7 @@ resource "azurerm_cosmosdb_account" "main" {
   }
 
   geo_location {
-    location          = azurerm_resource_group.main.location
+    location          = data.azurerm_resource_group.main.location
     failover_priority = 0
   }
 
@@ -66,14 +64,14 @@ resource "azurerm_cosmosdb_account" "main" {
 
 resource "azurerm_cosmosdb_sql_database" "core" {
   name                = "carecore"
-  resource_group_name = azurerm_resource_group.main.name
+  resource_group_name = data.azurerm_resource_group.main.name
   account_name        = azurerm_cosmosdb_account.main.name
   throughput          = 1000
 }
 
 resource "azurerm_cosmosdb_sql_container" "tenants" {
   name                = "tenants"
-  resource_group_name = azurerm_resource_group.main.name
+  resource_group_name = data.azurerm_resource_group.main.name
   account_name        = azurerm_cosmosdb_account.main.name
   database_name       = azurerm_cosmosdb_sql_database.core.name
   partition_key_paths = ["/id"]
@@ -81,7 +79,7 @@ resource "azurerm_cosmosdb_sql_container" "tenants" {
 
 resource "azurerm_cosmosdb_sql_container" "service_requests" {
   name                = "service_requests"
-  resource_group_name = azurerm_resource_group.main.name
+  resource_group_name = data.azurerm_resource_group.main.name
   account_name        = azurerm_cosmosdb_account.main.name
   database_name       = azurerm_cosmosdb_sql_database.core.name
   partition_key_paths = ["/tenantId"]
@@ -90,7 +88,7 @@ resource "azurerm_cosmosdb_sql_container" "service_requests" {
 
 resource "azurerm_cosmosdb_sql_container" "conversations" {
   name                = "conversations"
-  resource_group_name = azurerm_resource_group.main.name
+  resource_group_name = data.azurerm_resource_group.main.name
   account_name        = azurerm_cosmosdb_account.main.name
   database_name       = azurerm_cosmosdb_sql_database.core.name
   partition_key_paths = ["/tenantId"]
@@ -99,7 +97,7 @@ resource "azurerm_cosmosdb_sql_container" "conversations" {
 
 resource "azurerm_cosmosdb_sql_container" "knowledge_docs" {
   name                = "knowledge_docs"
-  resource_group_name = azurerm_resource_group.main.name
+  resource_group_name = data.azurerm_resource_group.main.name
   account_name        = azurerm_cosmosdb_account.main.name
   database_name       = azurerm_cosmosdb_sql_database.core.name
   partition_key_paths = ["/tenantId"]
@@ -107,7 +105,7 @@ resource "azurerm_cosmosdb_sql_container" "knowledge_docs" {
 
 resource "azurerm_cosmosdb_sql_container" "rate_limits" {
   name                = "rate_limits"
-  resource_group_name = azurerm_resource_group.main.name
+  resource_group_name = data.azurerm_resource_group.main.name
   account_name        = azurerm_cosmosdb_account.main.name
   database_name       = azurerm_cosmosdb_sql_database.core.name
   partition_key_paths = ["/bucketKey"]
@@ -116,7 +114,7 @@ resource "azurerm_cosmosdb_sql_container" "rate_limits" {
 
 resource "azurerm_cosmosdb_sql_container" "audit_logs" {
   name                = "audit_logs"
-  resource_group_name = azurerm_resource_group.main.name
+  resource_group_name = data.azurerm_resource_group.main.name
   account_name        = azurerm_cosmosdb_account.main.name
   database_name       = azurerm_cosmosdb_sql_database.core.name
   partition_key_paths = ["/tenantId"]
@@ -127,8 +125,8 @@ resource "azurerm_cosmosdb_sql_container" "audit_logs" {
 
 resource "azurerm_container_app_environment" "main" {
   name                       = "cae-${local.prefix}"
-  location                   = azurerm_resource_group.main.location
-  resource_group_name        = azurerm_resource_group.main.name
+  location                   = data.azurerm_resource_group.main.location
+  resource_group_name        = data.azurerm_resource_group.main.name
   log_analytics_workspace_id = azurerm_log_analytics_workspace.main.id
   tags                       = local.tags
 }
@@ -136,7 +134,7 @@ resource "azurerm_container_app_environment" "main" {
 resource "azurerm_container_app" "api" {
   name                         = "ca-${local.prefix}-api"
   container_app_environment_id = azurerm_container_app_environment.main.id
-  resource_group_name          = azurerm_resource_group.main.name
+  resource_group_name          = data.azurerm_resource_group.main.name
   revision_mode                = "Single"
   tags                         = local.tags
 
@@ -183,7 +181,7 @@ resource "azurerm_container_app" "api" {
 
 # Grant Container App Managed Identity data-plane access to Cosmos DB (no master keys)
 resource "azurerm_cosmosdb_sql_role_assignment" "api_data_contributor" {
-  resource_group_name = azurerm_resource_group.main.name
+  resource_group_name = data.azurerm_resource_group.main.name
   account_name        = azurerm_cosmosdb_account.main.name
   role_definition_id  = "${azurerm_cosmosdb_account.main.id}/sqlRoleDefinitions/00000000-0000-0000-0000-000000000002"
   principal_id        = azurerm_container_app.api.identity[0].principal_id
@@ -195,7 +193,7 @@ resource "azurerm_cosmosdb_sql_role_assignment" "api_data_contributor" {
 resource "azurerm_consumption_budget_resource_group" "poc" {
   count             = length(var.budget_alert_emails) > 0 ? 1 : 0
   name              = "budget-${local.prefix}"
-  resource_group_id = azurerm_resource_group.main.id
+  resource_group_id = data.azurerm_resource_group.main.id
   amount            = var.monthly_budget_usd
   time_grain        = "Monthly"
 
